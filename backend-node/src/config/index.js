@@ -34,14 +34,20 @@ if (fs.existsSync(envFile)) {
 //    Windows:  set DEEPSEEK_API_KEY=你的Key
 //    Linux:    export DEEPSEEK_API_KEY=你的Key
 // ============================================================
+const isProd = process.env.NODE_ENV === 'production';
+
 module.exports = {
   port: process.env.PORT || 8080,
   host: process.env.HOST || '0.0.0.0',
 
-  // ---- 双 Token JWT（已内置默认密钥，生产环境建议更换）----
+  // ---- 双 Token JWT（生产环境必须通过环境变量注入）----
   jwt: {
-    accessSecret: process.env.JWT_ACCESS_SECRET || 'ChildTrack_Access_Secret_2024!@#',
-    refreshSecret: process.env.JWT_REFRESH_SECRET || 'ChildTrack_Refresh_Secret_2024$%^',
+    accessSecret:
+      process.env.JWT_ACCESS_SECRET ||
+      (isProd ? '' : 'ChildTrack_Access_Secret_2024!@#'),
+    refreshSecret:
+      process.env.JWT_REFRESH_SECRET ||
+      (isProd ? '' : 'ChildTrack_Refresh_Secret_2024$%^'),
     accessExpiresIn: '2h',
     refreshExpiresIn: '7d',
   },
@@ -74,7 +80,9 @@ module.exports = {
 
   // ---- 手机号加密盐值 ----
   phone: {
-    salt: process.env.PHONE_SALT || 'ChildTrackPhoneEncryptSalt2024',
+    salt:
+      process.env.PHONE_SALT ||
+      (isProd ? '' : 'ChildTrackPhoneEncryptSalt2024'),
   },
 
   // ---- 开发虚拟登录（免短信验证码，生产环境默认关闭）----
@@ -84,3 +92,16 @@ module.exports = {
       (process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_LOGIN !== 'false'),
   },
 };
+
+if (isProd) {
+  const missing = [];
+  if (!process.env.JWT_ACCESS_SECRET?.trim()) missing.push('JWT_ACCESS_SECRET');
+  if (!process.env.JWT_REFRESH_SECRET?.trim()) missing.push('JWT_REFRESH_SECRET');
+  if (!process.env.PHONE_SALT?.trim()) missing.push('PHONE_SALT');
+  if (missing.length > 0) {
+    throw new Error(`[配置错误] 生产环境缺少必填环境变量: ${missing.join(', ')}`);
+  }
+  if (process.env.ALLOW_DEV_LOGIN === 'true') {
+    console.warn('[WARN] 生产环境已开启 ALLOW_DEV_LOGIN，仅建议演示环境使用');
+  }
+}

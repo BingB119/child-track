@@ -143,6 +143,23 @@ const initPromise = (async () => {
       ON error_logs(received_at DESC)
   `);
 
+  db.run(`
+    CREATE TABLE IF NOT EXISTS refresh_sessions (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id     INTEGER NOT NULL,
+      token_hash  TEXT    NOT NULL UNIQUE,
+      expires_at  TEXT    NOT NULL,
+      revoked     INTEGER NOT NULL DEFAULT 0,
+      created_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    )
+  `);
+
+  db.run(`
+    CREATE INDEX IF NOT EXISTS idx_refresh_sessions_user
+      ON refresh_sessions(user_id, revoked)
+  `);
+
   persist();
   ready = true;
   console.log('[DB] SQLite (sql.js) 初始化完成');

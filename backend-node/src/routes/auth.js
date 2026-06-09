@@ -1,13 +1,5 @@
 // ============================================================
 //  认证路由 — /api/auth
-//  功能：用户认证相关的所有接口，包括登录、注册、验证码、Token 刷新等
-//
-//  接口列表：
-//  POST /api/auth/sms/send            发送短信验证码
-//  POST /api/auth/login               登录/自动注册 → 返回双 Token
-//  POST /api/auth/refresh             用 Refresh Token 换新 Access Token
-//  GET  /api/auth/me                  获取当前用户信息
-//  POST /api/auth/logout              退出登录
 // ============================================================
 
 const { Router } = require('express');
@@ -15,14 +7,35 @@ const { body } = require('express-validator');
 const db = require('../config/database');
 const config = require('../config');
 const smsService = require('../services/smsService');
+const tokenService = require('../services/tokenService');
 const { encryptPhone, getPhoneTail } = require('../utils/phoneEncrypt');
-const { generateTokenPair, verifyRefreshToken, generateAccessToken } = require('../utils/jwt');
+const {
+  generateTokenPair,
+  verifyRefreshToken,
+  getRefreshExpiresAt,
+} = require('../utils/jwt');
 const { authenticate } = require('../middleware/auth');
 const { handleValidationErrors } = require('../middleware/validate');
 
 const router = Router();
 
-/** 查找或自动注册用户，并签发双 Token */
+const VERIFY_MESSAGES = {
+  ok: 'success',
+  invalid: '验证码错误或已过期',
+  expired: '验证码已过期，请重新获取',
+  locked: '验证码错误次数过多，请重新获取',
+};
+
+function issueTokensForUser(user) {
+  const tokens = generateTokenPair(user);
+  tokenService.registerRefreshSession(
+    user.id,
+    tokens.refreshToken,
+    getRefreshExpiresAt(tokens.refreshToken)
+  );
+  return tokens;
+}
+
 function loginOrRegisterByPhone(phone, role) {
   const phoneHash = encryptPhone(phone);
   const phoneTail = getPhoneTail(phone);
@@ -39,7 +52,7 @@ function loginOrRegisterByPhone(phone, role) {
     user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
   }
 
-  const tokens = generateTokenPair(user);
+  const tokens = issueTokensForUser(user);
 
   return {
     accessToken: tokens.accessToken,
@@ -62,136 +75,101 @@ function requireDevLogin(_req, res, next) {
   next();
 }
 
-// ============================================================
-// 短信验证码模块
-// ============================================================
+function isHttpsUrl(value) {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
-/**
- * POST /api/auth/sms/send
- * 发送短信验证码
- * 参数：{ phone }
- */
 router.post('/sms/send', [
-  // 在进入业务逻辑之前先校验手机号格式，不合格直接 400 拦截
   body('phone').matches(/^1[3-9]\d{9}$/).withMessage('请输入正确的手机号'),
 ], handleValidationErrors, async (req, res) => {
   const { phone } = req.body;
-
-  // 发送短信验证码 (清理过期记录 → 检查 60s 冷却 → 生成验证码 → 调用 Spug 发送 →存入内存 codeStore，5 分钟后过期
   const result = await smsService.sendVerificationCode(phone);
-
-  return res.json({
+  const status = result.success ? 200 : 400;
+  return res.status(status).json({
     code: result.success ? 200 : 400,
     message: result.message,
     data: result.devCode ? { devCode: result.devCode } : null,
   });
 });
 
-// ============================================================
-// 登录/注册模块 — 双 Token 机制
-// ============================================================
-
-/**
- * POST /api/auth/login
- * 登录或自动注册
- *
- * 双 Token 机制说明：
- * 1. Access Token（访问令牌）：短期有效（默认2小时），用于访问受保护资源
- * 2. Refresh Token（刷新令牌）：长期有效（默认7天），仅用于获取新的 Access Token
- *
- * 流程：
- * 1. 验证手机号、验证码、角色
- * 2. 查找或创建用户
- * 3. 生成双 Token 返回给客户端
- * 4. 客户端存储 Token，后续请求携带 Access Token
- * 5. Access Token 过期时，用 Refresh Token 换取新的 Access Token
- */
 router.post('/login', [
   body('phone').matches(/^1[3-9]\d{9}$/).withMessage('手机号格式不正确'),
   body('code').isLength({ min: 6, max: 6 }).isNumeric().withMessage('验证码为6位数字'),
   body('role').isIn(['PARENT', 'CHILD']).withMessage('角色必须为 PARENT 或 CHILD'),
 ], handleValidationErrors, async (req, res) => {
   const { phone, code, role } = req.body;
-
-  // 验证短信验证码
-  const valid = await smsService.verifyCode(phone, code);
-  if (!valid) {
-    return res.json({ code: 400, message: '验证码错误或已过期', data: null });
+  const verifyResult = await smsService.verifyCode(phone, code);
+  if (verifyResult !== 'ok') {
+    return res.status(400).json({
+      code: 400,
+      message: VERIFY_MESSAGES[verifyResult] || VERIFY_MESSAGES.invalid,
+      data: null,
+    });
   }
-
   const data = loginOrRegisterByPhone(phone, role);
-
-  return res.json({
-    code: 200,
-    message: 'success',
-    data,
-  });
+  return res.json({ code: 200, message: 'success', data });
 });
 
-/**
- * POST /api/auth/dev-login
- * 开发虚拟登录：跳过短信验证码（仅 devLogin.enabled 时可用）
- * 参数：{ phone, role }
- */
 router.post('/dev-login', requireDevLogin, [
   body('phone').matches(/^1[3-9]\d{9}$/).withMessage('手机号格式不正确'),
   body('role').isIn(['PARENT', 'CHILD']).withMessage('角色必须为 PARENT 或 CHILD'),
 ], handleValidationErrors, (req, res) => {
   const { phone, role } = req.body;
-  console.info('[DEV] 虚拟登录', phone, role);
+  if (process.env.NODE_ENV === 'production') {
+    console.info('[DEV] 虚拟登录', phone.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2'), role);
+  } else {
+    console.info('[DEV] 虚拟登录', phone, role);
+  }
   const data = loginOrRegisterByPhone(phone, role);
   return res.json({ code: 200, message: 'success', data });
 });
 
-/**
- * POST /api/auth/refresh
- * 刷新 Access Token
- *
- * 使用场景：
- * - Access Token 过期（返回 401）
- * - 客户端拦截 401 后，自动调用此接口换取新的 Access Token
- * - 换取成功后，重试原请求
- *
- * 安全机制：
- * - Refresh Token 只能用于刷新，不能用于访问资源
- * - Refresh Token 过期后必须重新登录
- */
 router.post('/refresh', [
   body('refreshToken').notEmpty().withMessage('缺少 Refresh Token'),
 ], handleValidationErrors, (req, res) => {
   const { refreshToken } = req.body;
-
-  // 验证 Refresh Token
   const payload = verifyRefreshToken(refreshToken);
   if (!payload) {
-    return res.status(401).json({ code: 401, message: 'Refresh Token 无效或已过期，请重新登录', data: null });
+    return res.status(401).json({
+      code: 401,
+      message: 'Refresh Token 无效或已过期，请重新登录',
+      data: null,
+    });
   }
-
-  // 查询用户是否存在
+  if (!tokenService.isRefreshSessionActive(refreshToken)) {
+    return res.status(401).json({
+      code: 401,
+      message: 'Refresh Token 已失效，请重新登录',
+      data: null,
+    });
+  }
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(payload.userId);
   if (!user) {
+    tokenService.revokeRefreshSession(refreshToken);
     return res.status(401).json({ code: 401, message: '用户不存在', data: null });
   }
-
-  // 生成新的 Access Token（Refresh Token 保持不变）
-  const newAccessToken = generateAccessToken(user);
-
+  const tokens = generateTokenPair(user);
+  tokenService.rotateRefreshSession(
+    user.id,
+    refreshToken,
+    tokens.refreshToken,
+    getRefreshExpiresAt(tokens.refreshToken)
+  );
   return res.json({
     code: 200,
     message: 'success',
-    data: { accessToken: newAccessToken },
+    data: {
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    },
   });
 });
 
-// ============================================================
-// 用户信息模块
-// ============================================================
-
-/**
- * GET /api/auth/me
- * 获取当前登录用户信息
- * 需要认证：请求头携带 Authorization: Bearer {accessToken}
- */
 router.get('/me', authenticate, (req, res) => {
   const u = req.user;
   res.json({
@@ -208,19 +186,19 @@ router.get('/me', authenticate, (req, res) => {
   });
 });
 
-/**
- * PATCH /api/auth/profile
- * 更新当前用户昵称/头像
- */
 router.patch('/profile', [
   body('nickname').optional().isString().trim().isLength({ min: 1, max: 20 }).withMessage('昵称 1-20 字'),
-  body('avatar').optional().isString().trim().isLength({ max: 500 }).withMessage('头像地址过长'),
+  body('avatar').optional().isString().trim().isLength({ max: 500 }).withMessage('头像地址过长')
+    .custom((value) => {
+      if (value === undefined || value === '') return true;
+      if (!isHttpsUrl(value)) throw new Error('头像地址须为 http/https URL');
+      return true;
+    }),
 ], handleValidationErrors, authenticate, (req, res) => {
   const { nickname, avatar } = req.body;
   if (nickname === undefined && avatar === undefined) {
-    return res.json({ code: 400, message: '请提供 nickname 或 avatar', data: null });
+    return res.status(400).json({ code: 400, message: '请提供 nickname 或 avatar', data: null });
   }
-
   const updates = [];
   const params = [];
   if (nickname !== undefined) {
@@ -233,9 +211,7 @@ router.patch('/profile', [
   }
   updates.push("updated_at = datetime('now','localtime')");
   params.push(req.user.id);
-
   db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).run(...params);
-
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   res.json({
     code: 200,
@@ -251,14 +227,11 @@ router.patch('/profile', [
   });
 });
 
-/**
- * POST /api/auth/logout
- * 退出登录
- * 前端清除本地存储的 Token 即可，后端无状态无需额外处理
- */
-router.post('/logout', authenticate, (_req, res) => {
-  // 无状态认证，前端清除 Token 即可
-  // 如需实现 Token 黑名单，可在此扩展
+router.post('/logout', authenticate, (req, res) => {
+  const { refreshToken } = req.body || {};
+  if (refreshToken) {
+    tokenService.revokeRefreshSession(refreshToken);
+  }
   res.json({ code: 200, message: '已退出登录', data: null });
 });
 

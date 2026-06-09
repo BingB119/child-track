@@ -7,6 +7,7 @@
  * =============================================================================
  */
 
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const config = require('../config');
 
@@ -42,7 +43,7 @@ function generateAccessToken(user) {
  */
 function generateRefreshToken(user) {
   return jwt.sign(
-    { userId: user.id, type: 'refresh' },
+    { userId: user.id, type: 'refresh', jti: crypto.randomUUID() },
     config.jwt.refreshSecret,
     { expiresIn: config.jwt.refreshExpiresIn }
   );
@@ -62,6 +63,13 @@ function generateTokenPair(user) {
     accessToken: generateAccessToken(user),
     refreshToken: generateRefreshToken(user),
   };
+}
+
+/** 从 Refresh Token 解析过期时间（ISO 字符串，供会话表使用） */
+function getRefreshExpiresAt(refreshToken) {
+  const decoded = jwt.decode(refreshToken);
+  if (!decoded?.exp) return new Date(Date.now() + 7 * 86400000).toISOString();
+  return new Date(decoded.exp * 1000).toISOString();
 }
 
 // -----------------------------------------------------------------------------
@@ -110,6 +118,7 @@ module.exports = {
   generateAccessToken,
   generateRefreshToken,
   generateTokenPair,
+  getRefreshExpiresAt,
   verifyAccessToken,
   verifyRefreshToken,
 };

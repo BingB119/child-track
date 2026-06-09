@@ -58,6 +58,14 @@ const loginLimiter = rateLimit({
   message: { code: 429, message: '登录尝试次数过多，请 15 分钟后再试', data: null },
 });
 
+const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { code: 429, message: 'AI 请求过于频繁，请稍后再试', data: null },
+});
+
 async function main() {
   // 等待数据库初始化完成
   await db.ready;
@@ -102,6 +110,8 @@ async function main() {
   app.use('/api/', apiLimiter);
   app.use('/api/auth/sms/send', smsLimiter);
   app.use('/api/auth/login', loginLimiter);
+  app.use('/api/auth/dev-login', loginLimiter);
+  app.use('/api/ai/chat', aiLimiter);
 
   // ---------- 路由挂载 ----------
   app.use('/api/auth', require('./routes/auth'));

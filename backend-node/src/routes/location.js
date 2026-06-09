@@ -8,6 +8,7 @@
  */
 
 const { Router } = require('express');
+const rateLimit = require('express-rate-limit');
 const { body, param } = require('express-validator');
 const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
@@ -15,35 +16,42 @@ const { handleValidationErrors } = require('../middleware/validate');
 
 const router = Router();
 
+const reportLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 12,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { code: 429, message: '位置上报过于频繁，请稍后再试', data: null },
+});
+
+function pruneOldLocations(userId) {
+  db.prepare(
+    `DELETE FROM child_locations
+     WHERE user_id = ?
+       AND datetime(reported_at) < datetime('now', 'localtime', '-30 days')`
+  ).run(userId);
+}
+
 // -----------------------------------------------------------------------------
 // POST /api/location/report — 儿童端上报位置
 // -----------------------------------------------------------------------------
 // 注：前端上报前通常已完成 WGS84 → GCJ-02 转换，并过滤 accuracy > 500m；
 //     本接口仍校验精度，防止旧版客户端或未走前端过滤的请求写入脏数据。
 
-router.post('/report', [
+router.post('/report', reportLimiter, [
   body('latitude').isFloat({ min: -90, max: 90 }).withMessage('纬度范围 -90 ~ 90'),
   body('longitude').isFloat({ min: -180, max: 180 }).withMessage('经度范围 -180 ~ 180'),
   body('address').optional().isString().trim().isLength({ max: 200 }).withMessage('地址过长'),
-  body('accuracy').optional().isFloat({ min: 0, max: 100000 }).withMessage('精度值不合法'),
+  body('accuracy').isFloat({ min: 0, max: 500 }).withMessage('位置精度无效（0~500米），请到空旷处重试'),
 ], handleValidationErrors, authenticate, authorize('CHILD'), (req, res) => {
   const { latitude, longitude, address, accuracy } = req.body;
-
-  // WHAT：拒绝精度过低（>500m）的定位点入库。
-  // WHY：  低精度点（如纯基站定位）对家长监护价值低且易误导地图展示；与前端策略一致形成双保险。
-  if (accuracy !== undefined && accuracy > 500) {
-    return res.json({
-      code: 400,
-      message: `位置精度过低(${Math.round(accuracy)}m)，请到空旷处或开启 GPS 后重试`,
-      data: null,
-    });
-  }
 
   const stmt = db.prepare(
     `INSERT INTO child_locations (user_id, latitude, longitude, address)
      VALUES (?, ?, ?, ?)`
   );
   const info = stmt.run(req.user.id, latitude, longitude, address || '');
+  pruneOldLocations(req.user.id);
 
   const location = db.prepare('SELECT * FROM child_locations WHERE id = ?').get(info.lastInsertRowid);
   console.log(

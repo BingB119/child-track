@@ -39,10 +39,16 @@ ssh $Server "mkdir -p $RemoteDir"
 scp $tempTar "${Server}:/tmp/childtrack-deploy.tar.gz"
 
 Write-Host "[3/3] Extract on server (password #2, last time)..."
-$remoteCmd = @"
-mkdir -p $RemoteDir && rm -rf ${RemoteDir}/* && tar -xzf /tmp/childtrack-deploy.tar.gz -C $RemoteDir && rm -f /tmp/childtrack-deploy.tar.gz && find $RemoteDir/deploy -name '*.sh' -exec sed -i 's/\r$//' {} + && chmod +x $RemoteDir/deploy/bootstrap-ubuntu.sh $RemoteDir/deploy/clean-server.sh && ls -la $RemoteDir/deploy/
-"@
-ssh $Server $remoteCmd.Trim()
+$remoteCmd = "mkdir -p $RemoteDir && " +
+  "if [ -f ${RemoteDir}/.env.docker ]; then cp ${RemoteDir}/.env.docker /tmp/childtrack-env.docker.bak; fi && " +
+  "rm -rf ${RemoteDir}/* && " +
+  "tar -xzf /tmp/childtrack-deploy.tar.gz -C $RemoteDir && " +
+  "rm -f /tmp/childtrack-deploy.tar.gz && " +
+  "if [ -f /tmp/childtrack-env.docker.bak ]; then cp /tmp/childtrack-env.docker.bak ${RemoteDir}/.env.docker && rm -f /tmp/childtrack-env.docker.bak; fi && " +
+  "find $RemoteDir/deploy -name '*.sh' -exec sed -i 's/\r$//' {} + && " +
+  "chmod +x $RemoteDir/deploy/bootstrap-ubuntu.sh $RemoteDir/deploy/clean-server.sh $RemoteDir/deploy/docker-deploy.sh && " +
+  "ls -la $RemoteDir/deploy/"
+ssh $Server $remoteCmd
 
 Remove-Item $tempTar -Force -ErrorAction SilentlyContinue
 

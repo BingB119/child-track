@@ -66,6 +66,7 @@ docker compose --env-file .env.docker up -d --build
 - [MOBILE.md](MOBILE.md) — 手机访问 / 内网穿透 / App
 - [FEATURES_GUIDE.md](FEATURES_GUIDE.md) — 功能实现说明
 - [docs/ACCEPTANCE_TEST.md](docs/ACCEPTANCE_TEST.md) — 功能验收测试清单（逐步点击）
+- [docs/DEFENSE_MASTER.md](docs/DEFENSE_MASTER.md) — **答辩总索引（四步法：技术栈·流程·话术·简历·面试·Q&A）**
 - [docs/DEFENSE_READ_ALOUD.md](docs/DEFENSE_READ_ALOUD.md) — **答辩/面试照着读**（3W1H + 实现详解 + 流程图）
 - [docs/DEFENSE_GUIDE.md](docs/DEFENSE_GUIDE.md) — **答辩全攻略**（亮点、原理、优化、简历、面试）
 - [docs/DEFENSE_SCRIPT.md](docs/DEFENSE_SCRIPT.md) — 分模块备课（3W1H + 原理对比表）

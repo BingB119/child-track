@@ -17,7 +17,9 @@
  *   需登录；具体角色限制由后端路由与业务规则决定。
  */
 
+// 导入 request from '../utils/request';
 import request from '../utils/request';
+// 导入 type { ApiResponse, AiMessage } from '../types';
 import type { ApiResponse, AiMessage } from '../types';
 
 /**
@@ -26,9 +28,15 @@ import type { ApiResponse, AiMessage } from '../types';
  * @param history 对话历史（用于多轮对话上下文）
  * @returns AI 回复内容和时间戳
  */
+// 导出 function chatWithAI(
 export function chatWithAI(
+  // 执行 message: string,
   message: string,
+  // 执行 history: AiMessage[]
   history: AiMessage[]
+// 执行 ): Promise<ApiResponse<{ reply: string; ti…
 ): Promise<ApiResponse<{ reply: string; timestamp: string }>> {
+  // 返回
   return request.post('/ai/chat', { message, history });
+// 结束代码块
 }

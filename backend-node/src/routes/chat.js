@@ -46,30 +46,27 @@ router.get('/history/:targetUserId', [
   // ---------- 查询双向消息（按时间倒序取一页） ----------
   const rows = db
     .prepare(
-      `SELECT * FROM chat_messages
-       WHERE (sender_id = ? AND receiver_id = ?)
-          OR (sender_id = ? AND receiver_id = ?)
-       ORDER BY created_at DESC
+      `SELECT m.*, s.nickname AS sender_nickname
+       FROM chat_messages m
+       LEFT JOIN users s ON s.id = m.sender_id
+       WHERE (m.sender_id = ? AND m.receiver_id = ?)
+          OR (m.sender_id = ? AND m.receiver_id = ?)
+       ORDER BY m.created_at DESC
        LIMIT ? OFFSET ?`
     )
     .all(currentUserId, targetUserId, targetUserId, currentUserId, size, offset);
 
-  // 数据库按 DESC 取出，前端通常需要从早到晚展示，故在内存中反转
   rows.reverse();
 
-  // ---------- 组装响应：附带发送者昵称 ----------
-  const data = rows.map((m) => {
-    const sender = db.prepare('SELECT nickname FROM users WHERE id = ?').get(m.sender_id);
-    return {
-      id: String(m.id),
-      senderId: m.sender_id,
-      senderName: sender?.nickname || '未知',
-      receiverId: m.receiver_id,
-      content: m.content,
-      type: m.msg_type,
-      timestamp: m.created_at,
-    };
-  });
+  const data = rows.map((m) => ({
+    id: String(m.id),
+    senderId: m.sender_id,
+    senderName: m.sender_nickname || '未知',
+    receiverId: m.receiver_id,
+    content: m.content,
+    type: m.msg_type,
+    timestamp: m.created_at,
+  }));
 
   res.json({ code: 200, message: 'success', data });
 });

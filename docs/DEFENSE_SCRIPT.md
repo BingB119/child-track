@@ -1,6 +1,7 @@
 # 儿童定位管控系统 — 答辩口播稿（登录绑定 · 定位地图 · 聊天 · AI（艾艾））
 
 > **从头到尾照着读** → **[DEFENSE_READ_ALOUD.md](./DEFENSE_READ_ALOUD.md)**（商业背景 + 十二项 **3W1H + 实现详解 + 流程图**）  
+> **四步法总索引**（按功能：技术栈·流程·话术·简历·面试·Q&A）→ **[DEFENSE_MASTER.md](./DEFENSE_MASTER.md)**  
 > **分模块备课**（3W1H + 原理表 + 对比表）→ 本文  
 > **策略与备考**（亮点、简历、面试）：[DEFENSE_GUIDE.md](./DEFENSE_GUIDE.md)  
 > 验收：[ACCEPTANCE_TEST.md](./ACCEPTANCE_TEST.md)

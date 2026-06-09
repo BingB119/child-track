@@ -247,7 +247,11 @@ async function main() {
     const { json } = await req('POST', '/auth/refresh', {
       body: { refreshToken: parent.refreshToken },
     });
-    record('Token 刷新', json?.code === 200 && json?.data?.accessToken);
+    const refreshed = json?.code === 200 && json?.data?.accessToken;
+    record('Token 刷新', refreshed);
+    if (json?.data?.refreshToken) {
+      parent.refreshToken = json.data.refreshToken;
+    }
   }
 
   // 11. WebSocket 心跳

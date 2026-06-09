@@ -49,8 +49,13 @@ jobs:
               exit 1
             fi
 
+            DEPLOY_SHA="${{ github.event.workflow_run.head_sha }}"
+            if [ -z "$DEPLOY_SHA" ]; then DEPLOY_SHA="${{ github.sha }}"; fi
+            echo "Deploy commit: $DEPLOY_SHA"
+
+            git config --global url."https://ghproxy.net/https://github.com/".insteadOf "https://github.com/" || true
             git fetch origin
-            git pull origin main || git pull origin master
+            git reset --hard "$DEPLOY_SHA"
 
             docker compose --env-file .env.docker up -d --build
             docker compose --env-file .env.docker ps

@@ -151,6 +151,7 @@ const DashboardPage: React.FC = () => {
 
   // 儿童端位置上报定时器 ref（用于清理）
   const locationTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const selectedChildIdRef = useRef<number | null>(null);
 
   // ---- 来电状态（收到 CALL_OFFER 时弹出来电弹窗）----
   const [incomingCall, setIncomingCall] = useState<{
@@ -517,10 +518,7 @@ const DashboardPage: React.FC = () => {
         doReport();
       });
 
-    // 先用浏览器定位兼上一次，避免等高德加载数秒空窗期没位置
-    fallbackBrowserGeo();
-
-    // 之后每 30 秒上报一次
+    // 之后每 30 秒上报一次（首次上报在 AMap 加载成功或失败后由 doReport 触发）
     locationTimerRef.current = setInterval(doReport, 30000);
 
     // 组件卸载时清理定时器，避免内存泄漏
@@ -540,10 +538,12 @@ const DashboardPage: React.FC = () => {
    */
   const refreshChildLocation = useCallback(async () => {
     if (!selectedChild) return;
+    const childId = selectedChild.childId;
     setLoading(true);
     try {
-      console.info('[位置获取] 开始获取儿童位置 childId:', selectedChild.childId);
-      const res = await getChildLocation(selectedChild.childId);
+      console.info('[位置获取] 开始获取儿童位置 childId:', childId);
+      const res = await getChildLocation(childId);
+      if (selectedChildIdRef.current !== childId) return;
       console.info('[位置获取] 接口返回:', res);
       if (res.code === 200 && res.data) {
         console.info('[位置获取] 位置数据:', res.data);
@@ -580,6 +580,7 @@ const DashboardPage: React.FC = () => {
 
   // 选中儿童后，立即获取位置并启动 30 秒轮询刷新
   useEffect(() => {
+    selectedChildIdRef.current = selectedChild?.childId ?? null;
     if (selectedChild) {
       refreshChildLocation();
       loadLocationTrail();

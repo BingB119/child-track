@@ -24,6 +24,11 @@ echo "=========================================="
 echo "  Docker 部署 — $APP_DIR"
 echo "=========================================="
 
+# 修正历史 volume 属主，避免 backend 以 node 用户无法写 SQLite
+if docker volume inspect childtrack_childtrack-data &>/dev/null; then
+  docker run --rm -v childtrack_childtrack-data:/data alpine chown -R 1000:1000 /data 2>/dev/null || true
+fi
+
 docker compose --env-file .env.docker up -d --build
 
 echo ""

@@ -129,6 +129,8 @@ const LoginPage: React.FC = () => {
           message.success({ content: t('auth.smsSent'), key: 'sms' });
         }
       } else {
+        const waitMatch = /请(\d+)秒后再试/.exec(res.message || '');
+        if (waitMatch) setCountdown(Number(waitMatch[1]));
         message.error({ content: translateApiMessage(res.message), key: 'sms' });
       }
     } catch (err: unknown) {
