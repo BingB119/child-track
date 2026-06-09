@@ -1,0 +1,17 @@
+{
+  "name": "儿童定位管控系统",
+  "short_name": "儿童定位",
+  "description": "家长实时查看儿童位置、与儿童聊天、AI 安全助手的管控系统",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1890ff",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

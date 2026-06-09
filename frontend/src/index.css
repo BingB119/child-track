@@ -1,0 +1,1580 @@
+/**
+ * ============================================================
+ * index.css — 全局样式 & CSS 变量体系
+ * ============================================================
+ *
+ * 【用途】
+ *   1. 全局样式重置（margin/padding/box-sizing）
+ *   2. 定义 CSS 变量体系，支持亮色/暗色主题切换
+ *   3. 定义平滑过渡动画（主题切换时不会突然闪烁）
+ *
+ * 【主题切换原理】
+ *   - ThemeContext.tsx 在 isDark 变化时，给 <html> 添加/移除
+ *     data-theme="dark" 属性
+ *   - 本文件通过 [data-theme="dark"] 选择器覆盖 CSS 变量值
+ *   - 所有组件使用 var(--color-xxx) 引用颜色，自动跟随主题切换
+ *
+ * 【CSS 变量清单】
+ *   --color-bg-base    背景色（亮：白 / 暗：深灰）
+ *   --color-bg-layout  布局背景（亮：浅灰 / 暗：更深灰）
+ *   --color-text       主要文字颜色
+ *   --color-text-secondary  次要文字颜色
+ *   --color-border     边框/分割线颜色
+ *   --color-sidebar    侧边栏背景
+ *   --color-header     顶部导航栏背景
+ *   --color-card       卡片背景
+ *   --color-primary    主题色（可被 JS 动态修改，默认 #1890ff）
+ */
+
+/* ---- 亮色主题（默认）----*/
+:root {
+  --app-header-height: 64px;
+  --app-content-height: calc(100dvh - var(--app-header-height) - 16px);
+  --color-bg-base: #ffffff;
+  --color-bg-layout: #f0f2f5;
+  --color-bg-elevated: #ffffff; /* 卡片/顶部栏/气泡等浮层背景 */
+  --color-text: #333333;
+  --color-text-secondary: #666666;
+  --color-border: #e8e8e8;
+  --color-sidebar: #ffffff;
+  --color-header: #ffffff;
+  --color-card: #ffffff;
+  --color-primary: #1890ff;       /* 主题色，JS 可动态覆盖 */
+  --color-primary-rgb: 24,144,255; /* 主题色 RGB 三通道，供 rgba() 叠加使用 */
+  --color-chat-self: #1890ff;     /* 自己的聊天气泡背景（随主题色同步） */
+  --color-chat-ai: #1890ff;       /* AI 助手头像/强调色（随主题色同步） */
+  --color-chat-peer: #87d068;     /* 对方聊天气泡头像 */
+  --color-chat-other: #ffffff;    /* 对方的聊天气泡背景 */
+  --color-chat-bg: #f5f5f5;       /* 聊天区域背景 */
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.08);
+  /* 背景渐晕强度：亮色模式较淡 */
+  --tint-alpha-1: 0.10;
+  --tint-alpha-2: 0.06;
+}
+
+/* ---- 暗色主题（data-theme="dark" 时覆盖）---- */
+[data-theme="dark"] {
+  --color-bg-base: #141414;
+  --color-bg-layout: #0d0d0d;
+  --color-bg-elevated: #1f1f1f; /* 暗色下卡片/气泡浮层背景 */
+  --color-text: #f0f0f0;
+  --color-text-secondary: #b0b0b0;
+  --color-border: #303030;
+  --color-sidebar: #1f1f1f;
+  --color-header: #1f1f1f;
+  --color-card: #1f1f1f;
+  --color-chat-other: #262626;  /* 对方气泡：比卡片略深一点做层次 */
+  --color-chat-peer: #49aa19;
+  --color-chat-bg: #141414;
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.4);
+  /* 暗色模式渐晕更明显，让主题色更有沉浸感 */
+  --tint-alpha-1: 0.18;
+  --tint-alpha-2: 0.10;
+}
+
+/* ---- 主题切换过渡动画（避免突然闪烁）---- */
+*,
+*::before,
+*::after {
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.15s ease;
+}
+
+/* ---- 全局基础重置 ---- */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* 基础背景 + 两个主题色径向渐晕（左上 / 右下），主题色变化时背景自动联动 */
+  background-color: var(--color-bg-base);
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(var(--color-primary-rgb), var(--tint-alpha-1)) 0%, transparent 45%),
+    radial-gradient(circle at 100% 100%, rgba(var(--color-primary-rgb), var(--tint-alpha-2)) 0%, transparent 50%);
+  background-attachment: fixed;
+  color: var(--color-text);
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* ---- 自定义滚动条（暗色模式适配）---- */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-bg-layout);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-secondary);
+}
+
+/* ---- antd 暗色模式适配 ---- */
+/* antd 5.x 通过 ConfigProvider theme 控制，CSS 变量主要用于自定义区域 */
+/* Layout 设为透明让 body 的主题色渐晕透出 */
+.ant-layout {
+  background: transparent !important;
+}
+
+[data-theme="dark"] .ant-layout {
+  background: transparent !important;
+}
+
+[data-theme="dark"] .ant-layout-sider {
+  background: var(--color-sidebar) !important;
+}
+
+[data-theme="dark"] .ant-layout-header {
+  background: var(--color-header) !important;
+}
+
+[data-theme="dark"] .ant-card {
+  background: var(--color-card);
+  border-color: var(--color-border);
+}
+
+[data-theme="dark"] .ant-menu {
+  background: var(--color-sidebar) !important;
+  border-color: var(--color-border) !important;
+}
+
+[data-theme="dark"] .ant-list-item {
+  border-color: var(--color-border) !important;
+}
+
+/* ---- 语音/视频通话动画 ---- */
+@keyframes pulse-ring {
+  0%   { transform: scale(0.8); opacity: 1; }
+  100% { transform: scale(2.0); opacity: 0; }
+}
+
+@keyframes wave {
+  0%, 100% { transform: scaleY(0.4); }
+  50%       { transform: scaleY(1.2); }
+}
+
+/* ---- 通知铃铛动画 ---- */
+@keyframes bell-shake {
+  0%, 100% { transform: rotate(0deg); }
+  20%       { transform: rotate(-15deg); }
+  40%       { transform: rotate(15deg); }
+  60%       { transform: rotate(-10deg); }
+  80%       { transform: rotate(10deg); }
+}
+
+.bell-animate {
+  animation: bell-shake 0.6s ease-in-out;
+}
+
+/* ============================================================
+   登录页 — 清新极简风背景
+   ============================================================ */
+
+/* 极轻浮动：仅用于两个柔和光晕，无旋转、幅度很小 */
+@keyframes soft-drift-1 {
+  0%, 100% { transform: translate(0, 0); }
+  50%      { transform: translate(30px, -24px); }
+}
+@keyframes soft-drift-2 {
+  0%, 100% { transform: translate(0, 0); }
+  50%      { transform: translate(-24px, 20px); }
+}
+
+/* 场景容器：净色底 + 一抹淡色渐变，极简极净 */
+.login-3d-scene {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  /* 淡米白→淡青草的一抹渐变，清爆低饱和 */
+  background:
+    radial-gradient(ellipse at 85% 15%, rgba(186, 230, 253, 0.55) 0%, transparent 50%),
+    radial-gradient(ellipse at 15% 85%, rgba(209, 250, 229, 0.6) 0%, transparent 55%),
+    linear-gradient(160deg, #fafbfc 0%, #f5f7f8 100%);
+}
+
+/* 暗色模式：用深米色 + 低饱和谷蓝/谷绿光晕，依然低调 */
+[data-theme="dark"] .login-3d-scene {
+  background:
+    radial-gradient(ellipse at 85% 15%, rgba(56, 83, 104, 0.45) 0%, transparent 55%),
+    radial-gradient(ellipse at 15% 85%, rgba(52, 88, 72, 0.45) 0%, transparent 55%),
+    linear-gradient(160deg, #181c20 0%, #101418 100%);
+}
+
+/* 两个光晕圆形（极柔和，几乎感觉不到浮动） */
+.login-3d-scene .shape {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.login-3d-scene .shape-1 {
+  width: 420px; height: 420px;
+  top: -80px; right: -60px;
+  background: rgba(186, 230, 253, 0.55);  /* 淡天蓝 */
+  animation: soft-drift-1 18s ease-in-out infinite;
+}
+.login-3d-scene .shape-2 {
+  width: 360px; height: 360px;
+  bottom: -60px; left: -40px;
+  background: rgba(187, 247, 208, 0.5);   /* 薄荷绿 */
+  animation: soft-drift-2 22s ease-in-out infinite;
+}
+/* 极简风格不要太多几何体，隐藏多余的 */
+.login-3d-scene .shape-3,
+.login-3d-scene .shape-4,
+.login-3d-scene .shape-5 {
+  display: none;
+}
+
+/* 暗色模式下的光晕 */
+[data-theme="dark"] .login-3d-scene .shape-1 {
+  background: rgba(56, 83, 104, 0.45);
+}
+[data-theme="dark"] .login-3d-scene .shape-2 {
+  background: rgba(52, 88, 72, 0.4);
+}
+
+/* 登录卡：纯白 + 极柔和阴影，平面简洁 */
+.login-3d-scene .login-3d-card {
+  position: relative;
+  z-index: 10;
+  background: #ffffff !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(0, 0, 0, 0.04) !important;
+  /* 柔和的漫散阴影，不刻意张扬 */
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.04),
+    0 12px 32px -8px rgba(16, 24, 40, 0.08) !important;
+  transform: none;
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+.login-3d-scene .login-3d-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.04),
+    0 18px 40px -8px rgba(16, 24, 40, 0.12) !important;
+}
+
+/* 暗色模式的登录卡 */
+[data-theme="dark"] .login-3d-scene .login-3d-card {
+  background: #1f2328 !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 12px 32px -8px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* 移动端缩小光晕 */
+@media (max-width: 768px) {
+  .login-3d-scene .shape-1 { width: 260px; height: 260px; }
+  .login-3d-scene .shape-2 { width: 220px; height: 220px; }
+}
+
+.notification-panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.notification-panel-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.notification-panel-title-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--color-primary-rgb), 0.12);
+  color: var(--color-primary);
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.notification-panel-title {
+  display: block;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.notification-panel-subtitle {
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.notification-panel-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.notification-panel {
+  width: 360px;
+}
+
+.notification-popover .ant-popover-inner {
+  padding: 12px 14px 14px;
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+}
+
+.notification-bell-trigger {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  outline: none;
+}
+
+.notification-panel-list {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.notification-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card);
+  cursor: pointer;
+  text-align: left;
+  position: relative;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.notification-item.unread {
+  background: rgba(var(--color-primary-rgb), 0.06);
+  border-color: rgba(var(--color-primary-rgb), 0.18);
+}
+
+.notification-item:active {
+  transform: scale(0.99);
+}
+
+.notification-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.notification-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.notification-item-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.notification-item-time {
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.notification-item-content {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.notification-item-dot {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.notification-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 220px;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.notification-empty-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  color: var(--color-primary);
+  background: rgba(var(--color-primary-rgb), 0.1);
+  margin-bottom: 8px;
+}
+
+/* ============================================================
+   聊天 / AI 面板 — 全端 flex 布局
+   ============================================================ */
+.chat-panel-root {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--color-chat-bg, #f5f5f5);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.map-panel-host {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  width: 100%;
+}
+
+.map-component-root {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.chat-panel-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--color-bg-elevated, #fff);
+  color: var(--color-text, #333);
+  border-bottom: 1px solid var(--color-border, #e8e8e8);
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.chat-panel-header-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-panel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* 防止 flex 布局把圆形按钮/头像拉成椭圆 */
+.chat-call-btn.ant-btn,
+.chat-panel-header-actions .ant-btn-circle {
+  flex: 0 0 auto !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  aspect-ratio: 1 / 1;
+}
+
+.chat-call-btn-voice {
+  color: #52c41a !important;
+  border-color: #52c41a !important;
+}
+
+.chat-call-btn-video {
+  color: #1890ff !important;
+  border-color: #1890ff !important;
+}
+
+.chat-bubble-wrap .ant-avatar,
+.ai-thinking-row .ant-avatar {
+  flex: 0 0 auto !important;
+  align-self: flex-start;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  line-height: 40px !important;
+  aspect-ratio: 1 / 1;
+  border-radius: 50% !important;
+}
+
+.chat-panel-messages {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-panel-virtuoso {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.chat-panel-empty-wrap {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+.chat-panel-empty {
+  margin: 0;
+}
+
+.ai-chat-panel-icon {
+  color: var(--color-chat-ai, var(--color-primary));
+  flex-shrink: 0;
+  font-size: 18px;
+}
+
+.ai-chat-messages {
+  overflow: auto;
+  padding: 12px 16px;
+}
+
+.chat-row {
+  display: flex;
+  padding: 4px 0;
+}
+
+.chat-row.self {
+  justify-content: flex-end;
+}
+
+.chat-bubble-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: min(72%, 520px);
+}
+
+.chat-bubble-wrap.self {
+  flex-direction: row-reverse;
+}
+
+.chat-bubble-content {
+  min-width: 0;
+}
+
+.chat-bubble {
+  background: var(--color-chat-other, #fff);
+  color: var(--color-text, #333);
+  padding: 8px 12px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-card, 0 1px 4px rgba(0, 0, 0, 0.08));
+  word-break: break-word;
+  border: 1px solid var(--color-border, transparent);
+}
+
+.chat-bubble.self {
+  background: var(--color-chat-self, #1890ff);
+  color: #fff;
+  border: none;
+}
+
+.chat-bubble.ai-bubble {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.chat-bubble-time {
+  font-size: 11px;
+  display: block;
+  margin-top: 2px;
+}
+
+.chat-bubble-time.self {
+  text-align: right;
+}
+
+.chat-bubble-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.chat-bubble-meta.self {
+  flex-direction: row-reverse;
+}
+
+.chat-delete-btn {
+  color: var(--color-text-secondary) !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  padding: 0 !important;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.chat-row:hover .chat-delete-btn,
+.chat-delete-btn:focus-visible {
+  opacity: 1;
+}
+
+.chat-delete-btn:hover {
+  color: #ff4d4f !important;
+}
+
+.chat-clear-btn {
+  color: var(--color-text-secondary);
+}
+
+.chat-clear-btn:hover {
+  color: #ff4d4f !important;
+}
+
+.dashboard-contact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dashboard-contact-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.dashboard-contact-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-panel-input {
+  flex-shrink: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  background: var(--color-bg-elevated, #fff);
+  border-top: 1px solid var(--color-border, #e8e8e8);
+}
+
+.chat-panel-input-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-voice-btn.listening {
+  color: #ff4d4f !important;
+  border-color: #ff4d4f !important;
+}
+
+.ai-thinking-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ai-thinking-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-thinking-text {
+  margin-left: 4px;
+}
+
+.chat-bubble-avatar.avatar-self {
+  background: var(--color-chat-self, var(--color-primary)) !important;
+}
+
+.chat-bubble-avatar.avatar-ai {
+  background: var(--color-chat-ai, var(--color-primary)) !important;
+}
+
+.chat-bubble-avatar.avatar-peer {
+  background: var(--color-chat-peer, #87d068) !important;
+}
+
+.chat-panel-input .ant-input,
+.chat-panel-input .ant-input-affix-wrapper {
+  background: var(--color-bg-base) !important;
+  color: var(--color-text) !important;
+  border-color: var(--color-border) !important;
+}
+
+.chat-panel-input .ant-input::placeholder {
+  color: var(--color-text-secondary);
+}
+
+.chat-panel-input .ant-input:focus,
+.chat-panel-input .ant-input-affix-wrapper-focused {
+  border-color: var(--color-primary) !important;
+  box-shadow: 0 0 0 2px rgba(var(--color-primary-rgb), 0.15) !important;
+}
+
+.dashboard-ai-menu-icon {
+  color: var(--color-primary);
+}
+
+.theme-settings-content {
+  width: min(280px, calc(100vw - 48px));
+}
+
+.login-code-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.login-code-group .login-code-item {
+  margin-bottom: 0;
+}
+
+.login-sms-btn {
+  flex-shrink: 0;
+}
+
+.login-dev-section {
+  margin-top: 4px;
+  margin-bottom: 8px;
+}
+
+.login-dev-hint {
+  display: block;
+  font-size: 12px;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.login-dev-quick {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.call-modal-video-wrap {
+  width: 100%;
+}
+
+.call-modal-video {
+  width: 100%;
+  height: min(50vh, 280px);
+  object-fit: cover;
+  display: block;
+}
+
+.call-modal-video-placeholder {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #111;
+}
+
+.dashboard-header-actions .ant-btn {
+  padding-inline: 8px;
+}
+
+.dashboard-header-icon-btn {
+  min-width: 36px;
+}
+
+.map-nav-panel-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.map-nav-panel .map-nav-mode {
+  width: 100%;
+  min-width: 0;
+}
+
+.map-nav-panel .map-nav-mode .ant-select-selector {
+  text-align: center;
+}
+
+.map-nav-panel .map-nav-go-btn,
+.map-nav-panel .map-nav-clear-btn {
+  width: 100%;
+  min-width: 0;
+}
+
+.captcha-modal-body {
+  padding: 8px 4px 4px;
+  text-align: center;
+}
+
+.captcha-modal-hint {
+  color: var(--color-text-secondary);
+  margin-bottom: 20px;
+}
+
+.captcha-modal-footer {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  margin-top: 16px;
+  margin-bottom: 0;
+}
+
+.captcha-slider-track {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  margin: 0 auto;
+  border-radius: 22px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.captcha-slider-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(var(--color-primary-rgb), 0.12);
+  border-radius: 22px;
+  pointer-events: none;
+  transition: width 0.05s linear;
+}
+
+.captcha-slider-fill.verified {
+  width: 100% !important;
+  background: rgba(82, 196, 26, 0.15);
+}
+
+.captcha-slider-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 48px;
+  color: #999;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.captcha-slider-label.verified {
+  color: #52c41a;
+  font-weight: 600;
+}
+
+.captcha-slider-handle {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary);
+  cursor: grab;
+  z-index: 2;
+  touch-action: none;
+}
+
+.captcha-slider-handle.verified {
+  right: 2px;
+  left: auto;
+  transform: none !important;
+  background: #52c41a;
+  color: #fff;
+}
+
+.captcha-slider-handle:active {
+  cursor: grabbing;
+}
+
+/* ============================================================
+   响应式适配体系
+   —— 断点分级：
+     ≤1366px  小屏笔记本/答辩投影仪（只收紧内边距）
+     ≤992px   平板/横屏手机（Sider 折叠成抽屉）
+     ≤768px   标准手机（布局重排）
+     ≤576px   小屏手机（极致压缩）
+   ============================================================ */
+
+/* ---- 通用：iPhone 刘海屏 / 底部黑条的 safe-area 适配 ---- */
+@supports (padding: env(safe-area-inset-top)) {
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .ant-layout-header {
+    padding-left: max(16px, env(safe-area-inset-left)) !important;
+    padding-right: max(16px, env(safe-area-inset-right)) !important;
+  }
+}
+
+/* ============================================================
+   断点 1：小屏笔记本 / 答辩投影仪  (≤ 1366px)
+   ============================================================ */
+@media (max-width: 1366px) {
+  .ant-layout-header {
+    padding: 0 16px !important;
+  }
+  .ant-layout-sider {
+    flex: 0 0 220px !important;
+    max-width: 220px !important;
+    min-width: 220px !important;
+    width: 220px !important;
+  }
+}
+
+/* ============================================================
+   断点 2：平板 / 横屏手机  (≤ 992px)
+   —— Sider 自动 breakpoint="lg" 已折叠，这里补充背景遮罩和侧滑体验
+   ============================================================ */
+@media (max-width: 992px) {
+  /* Sider 折叠后展开时加个遮罩会更清楚（源于 antd Drawer-like 行为） */
+  .ant-layout-sider:not(.ant-layout-sider-collapsed) {
+    box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);
+  }
+
+  /* 展开后紧收内容高度，防止小屏多卡片时滑不到底 */
+  .ant-layout-content {
+    overflow-y: auto;
+  }
+}
+
+/* ============================================================
+   断点 3：标准手机  (≤ 768px)
+   ============================================================ */
+@media (max-width: 768px) {
+  html {
+    font-size: 14px;
+  }
+
+  body {
+    overflow-x: hidden;
+    /* 小屏弱化背景渐晕，减少干扰 */
+    background-image:
+      radial-gradient(circle at 0% 0%, rgba(var(--color-primary-rgb), calc(var(--tint-alpha-1) * 0.5)) 0%, transparent 45%),
+      radial-gradient(circle at 100% 100%, rgba(var(--color-primary-rgb), calc(var(--tint-alpha-2) * 0.5)) 0%, transparent 50%);
+  }
+
+  /* 侧栏抽屉样式由 dashboard-mobile-drawer 统一处理 */
+
+  /* 头部导航压缩 */
+  .ant-layout-header {
+    padding: 0 12px !important;
+    height: 56px !important;
+    line-height: 56px !important;
+  }
+
+  /* 卡片内边距 */
+  .ant-card-body {
+    padding: 12px !important;
+  }
+
+  .ant-card-head {
+    padding: 0 12px !important;
+    min-height: 44px !important;
+  }
+
+  /* 表格横向滑动 */
+  .ant-table-wrapper {
+    overflow-x: auto;
+  }
+
+  /* 表单输入类至少 16px，防止 iOS Safari 自动放大页面 */
+  input,
+  textarea,
+  select,
+  .ant-input,
+  .ant-input-number-input {
+    font-size: 16px !important;
+  }
+
+  /* Modal 在手机上底部弹出 + 满宽 */
+  .ant-modal {
+    max-width: calc(100vw - 16px) !important;
+    margin: 8px auto !important;
+    top: 20px !important;
+  }
+  .ant-modal-content {
+    border-radius: 12px !important;
+  }
+
+  /* Drawer 默认宽度最多 86vw */
+  .ant-drawer-content-wrapper {
+    max-width: 86vw !important;
+  }
+
+  .chat-bubble-wrap {
+    max-width: 82vw;
+  }
+
+  .chat-panel-header {
+    padding: 10px 12px;
+    font-size: 15px;
+    flex: 0 0 auto;
+    align-items: center;
+  }
+
+  .chat-call-btn.ant-btn,
+  .chat-panel-header-actions .ant-btn-circle {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+  }
+
+  .chat-bubble-wrap .ant-avatar,
+  .ai-thinking-row .ant-avatar {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    line-height: 32px !important;
+  }
+
+  .chat-panel-input {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  /* 按钮点击区最小 40×40px（苹果 HIG 建议 44px，这里兼顾紧凑） */
+  .ant-btn {
+    min-height: 36px;
+  }
+  .ant-btn-lg {
+    min-height: 44px;
+  }
+
+  /* 地图容器在手机上给个最小高度，避免被压扣成一条线 */
+  .amap-container,
+  [class*='map-container'] {
+    min-height: 320px !important;
+  }
+
+  /* 聊天输入框区域预留键盘高度，防止被虚拟键盘遵盖 */
+  .ant-input-affix-wrapper,
+  .ant-input-group {
+    min-height: 40px;
+  }
+
+  /* 高德地图左下角 logo / 监控按钮在小屏上隐藏，避免挡住内容 */
+  .amap-logo,
+  .amap-copyright {
+    transform: scale(0.7);
+    transform-origin: left bottom;
+  }
+}
+
+/* ============================================================
+   断点 4：移动端主布局  (≤ 992px，与 JS 991.98px 对齐)
+   ============================================================ */
+@media (max-width: 992px) {
+  :root {
+    --app-header-height: 56px;
+    --app-bottom-nav-height: 56px;
+    --app-mobile-contact-bar-height: 60px;
+    --app-content-height: calc(100dvh - var(--app-header-height) - 8px);
+    --app-mobile-content-height: calc(
+      100dvh - var(--app-header-height) - var(--app-mobile-contact-bar-height) -
+        var(--app-bottom-nav-height) - 16px
+    );
+  }
+
+  .dashboard-mobile-layout {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .dashboard-mobile-layout > .ant-layout-header {
+    flex-shrink: 0;
+  }
+
+  .dashboard-mobile-main {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .dashboard-mobile-content {
+    width: 100% !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 4px 8px !important;
+    padding-bottom: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 4px) !important;
+    overflow: hidden !important;
+  }
+
+  .dashboard-header-title {
+    max-width: 42vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dashboard-mobile-contact-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    flex-shrink: 0;
+    margin-bottom: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card);
+    color: var(--color-text);
+    cursor: pointer;
+    text-align: left;
+    box-shadow: var(--shadow-card);
+  }
+
+  .dashboard-mobile-contact-bar-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .dashboard-mobile-contact-bar-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.2;
+  }
+
+  .dashboard-mobile-contact-bar-hint {
+    font-size: 11px;
+    color: var(--color-text-secondary);
+    line-height: 1.2;
+  }
+
+  .dashboard-mobile-contact-bar-arrow {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .dashboard-mobile-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--color-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .dashboard-mobile-panel-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    padding: 6px 8px 0;
+  }
+
+  .dashboard-mobile-panel-body {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .dashboard-mobile-panel-body > .map-panel-host,
+  .dashboard-mobile-panel-body > .chat-panel-root,
+  .dashboard-mobile-panel-body > .dashboard-mobile-empty {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  /* AI 页：Tab 已标识，隐藏内层标题栏 */
+  .dashboard-mobile-panel .ai-chat-panel .chat-panel-header {
+    display: none;
+  }
+
+  /* 聊天页：隐藏重复标题，保留通话按钮 */
+  .dashboard-mobile-panel .chat-panel-root:not(.ai-chat-panel) .chat-panel-header {
+    padding: 6px 8px 4px;
+    flex: 0 0 auto;
+    min-height: unset;
+    max-height: none;
+    border-bottom: none;
+    background: transparent;
+    justify-content: flex-end;
+    align-items: center;
+  }
+
+  .dashboard-mobile-panel .chat-panel-root:not(.ai-chat-panel) .chat-panel-header-title {
+    display: none;
+  }
+
+  .dashboard-mobile-panel .chat-panel-messages,
+  .dashboard-mobile-panel .ai-chat-messages {
+    padding-top: 4px;
+  }
+
+  .dashboard-mobile-panel .chat-panel-root {
+    border-radius: 0;
+  }
+
+  .dashboard-mobile-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .dashboard-mobile-drawer-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding-right: 24px;
+  }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 300;
+    display: flex;
+    align-items: stretch;
+    height: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0);
+    background: var(--color-card);
+    border-top: 1px solid var(--color-border);
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+  }
+
+  .mobile-bottom-nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    padding: 6px 4px 8px;
+    min-height: 44px;
+    position: relative;
+  }
+
+  .mobile-bottom-nav-item.active {
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+
+  .mobile-bottom-nav-item.active::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--color-primary);
+  }
+
+  .mobile-bottom-nav-icon {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .mobile-bottom-nav-label {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+
+  .dashboard-header-role-tag {
+    max-width: 64px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+
+  .map-nav-panel {
+    left: 8px !important;
+    right: 8px !important;
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: calc(100vw - 16px);
+  }
+
+  /* 登录页主题 FAB 不应出现在控制台；若残留则隐藏 */
+  .dashboard-mobile-layout ~ .theme-settings-fab,
+  .dashboard-mobile-layout .theme-settings-fab {
+    display: none !important;
+  }
+
+  .map-nav-panel-row {
+    gap: 6px;
+  }
+
+  .map-nav-panel .map-nav-mode .ant-select-selector {
+    padding-inline: 6px !important;
+    font-size: 13px;
+  }
+
+  .map-nav-panel .map-nav-go-btn,
+  .map-nav-panel .map-nav-clear-btn {
+    padding-inline: 4px !important;
+    font-size: 13px;
+  }
+
+  .notification-panel-list {
+    max-height: min(56vh, 460px);
+  }
+
+  .notification-popover .notification-panel {
+    width: min(380px, calc(100vw - 24px));
+  }
+
+  .notification-popover-mobile {
+    max-width: calc(100vw - 16px);
+  }
+
+  .notification-popover-mobile .notification-panel {
+    width: min(360px, calc(100vw - 32px));
+  }
+
+  .notification-popover-mobile .notification-panel-actions .ant-btn {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+
+  .captcha-modal .ant-modal {
+    max-width: calc(100vw - 24px) !important;
+  }
+
+  .captcha-slider-track {
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .theme-settings-popover .theme-settings-content {
+    width: min(280px, calc(100vw - 48px));
+  }
+
+  .theme-settings-fab {
+    right: max(12px, env(safe-area-inset-right)) !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  }
+}
+
+@media (max-width: 576px) {
+  :root {
+    --app-header-height: 52px;
+    --app-bottom-nav-height: 52px;
+  }
+
+  html {
+    font-size: 13px;
+  }
+
+  .ant-layout-header {
+    padding: 0 8px !important;
+    height: 52px !important;
+    line-height: 52px !important;
+  }
+
+  .dashboard-header-role-tag {
+    display: none;
+  }
+
+  .dashboard-header-title {
+    max-width: 46vw;
+  }
+
+  .chat-bubble-wrap {
+    max-width: 88vw;
+  }
+
+  .call-modal-video {
+    height: min(42vh, 220px);
+  }
+
+  .server-settings-modal .ant-modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+
+  .server-settings-modal .ant-modal-footer .ant-btn {
+    flex: 1 1 auto;
+    min-width: 72px;
+  }
+
+  .ant-card-body {
+    padding: 10px !important;
+  }
+
+  /* 登录卡在小屏上压到边缘 16px */
+  .login-3d-scene .login-3d-card {
+    width: calc(100vw - 32px) !important;
+    max-width: 420px !important;
+  }
+
+  /* 登录页背景光晕继续缩小 */
+  .login-3d-scene .shape-1 {
+    width: 200px;
+    height: 200px;
+  }
+  .login-3d-scene .shape-2 {
+    width: 160px;
+    height: 160px;
+  }
+
+  /* Modal 小屏贴邊 */
+  .ant-modal {
+    max-width: calc(100vw - 8px) !important;
+    margin: 4px auto !important;
+    top: 8px !important;
+  }
+  .ant-modal-body {
+    padding: 16px !important;
+  }
+
+  /* 头像等微小识别元素加大一点防误触 */
+  .ant-avatar-sm {
+    min-width: 28px !important;
+    min-height: 28px !important;
+  }
+
+  /* 地图容器更矮 */
+  .amap-container,
+  [class*='map-container'] {
+    min-height: 280px !important;
+  }
+
+  /* 通知铃铛、主题切换等图标按钮在极小屏上收紧 */
+  .ant-btn-icon-only {
+    padding: 0 6px !important;
+  }
+}
+
+/* ============================================================
+   横屏模式适配（手机转横屏后高度特别矮）
+   ============================================================ */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --app-header-height: 44px;
+    --app-bottom-nav-height: 48px;
+    --app-mobile-contact-bar-height: 48px;
+  }
+
+  .ant-layout-header {
+    height: 44px !important;
+    line-height: 44px !important;
+  }
+
+  .login-3d-scene {
+    align-items: flex-start;
+    padding: 20px 0;
+    overflow-y: auto;
+  }
+
+  .dashboard-mobile-contact-bar-hint {
+    display: none;
+  }
+
+  .mobile-bottom-nav-label {
+    font-size: 11px;
+  }
+
+  .call-modal-video {
+    height: min(38vh, 180px);
+  }
+
+  .chat-panel-header {
+    padding: 8px 10px;
+  }
+}

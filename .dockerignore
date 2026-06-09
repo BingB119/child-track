@@ -1,0 +1,17 @@
+**/node_modules
+**/.git
+**/.cursor
+**/dist
+frontend/android
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+backend-node/.env
+backend-node/data
+*.md
+!docs/DOCKER_CI_CD.md
+terminals
+agent-transcripts
+.gitignore
+.env.docker
+*.log

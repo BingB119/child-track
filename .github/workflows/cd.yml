@@ -1,0 +1,63 @@
+# CD：CI 成功后 SSH 部署到服务器（需配置 GitHub Secrets）
+name: CD
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main, master]
+
+jobs:
+  deploy:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       (github.event.workflow_run.head_branch == 'main' ||
+        github.event.workflow_run.head_branch == 'master'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check deploy secrets
+        id: check
+        run: |
+          if [ -z "${{ secrets.DEPLOY_HOST }}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::未配置 DEPLOY_HOST，跳过 CD。请在 GitHub Secrets 中配置后启用自动部署。"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy via SSH
+        if: steps.check.outputs.skip != 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_SSH_PORT || 22 }}
+          script_stop: true
+          script: |
+            set -e
+            APP_DIR="${{ secrets.DEPLOY_PATH }}"
+            APP_DIR="${APP_DIR:-/opt/childtrack}"
+            cd "$APP_DIR"
+
+            if [ ! -f .env.docker ]; then
+              echo "[错误] 缺少 .env.docker，请先在服务器复制 .env.docker.example 并填写"
+              exit 1
+            fi
+
+            git fetch origin
+            git pull origin main || git pull origin master
+
+            docker compose --env-file .env.docker up -d --build
+            docker compose --env-file .env.docker ps
+
+            HTTP_PORT=$(grep -E '^HTTP_PORT=' .env.docker | cut -d= -f2 || echo 8088)
+            HTTP_PORT=${HTTP_PORT:-8088}
+            sleep 5
+            curl -sf "http://127.0.0.1:${HTTP_PORT}/api/health" | head -c 200
+            echo ""
+            echo "Deploy OK: http://${{ secrets.DEPLOY_HOST }}:${HTTP_PORT}"

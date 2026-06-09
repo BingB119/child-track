@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+Thumbs.db
+nul
+
+backend-node/.env
+.env.docker
+backend-node/data/
+frontend/.env
+frontend/.env.mobile.local
+frontend/android/app/build/
+frontend/android/.gradle/

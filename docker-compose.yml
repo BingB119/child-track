@@ -1,0 +1,58 @@
+# 儿童定位管控系统 — Docker Compose
+# 用法见 docs/DOCKER_CI_CD.md
+#
+# 本地启动：
+#   cp .env.docker.example .env.docker
+#   docker compose --env-file .env.docker up -d --build
+#   浏览器打开 http://localhost
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend-node/Dockerfile
+    container_name: childtrack-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      HOST: 0.0.0.0
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?请设置 JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?请设置 JWT_REFRESH_SECRET}
+      PHONE_SALT: ${PHONE_SALT:?请设置 PHONE_SALT}
+      SPUG_TEMPLATE_ID: ${SPUG_TEMPLATE_ID:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
+      DEEPSEEK_API_URL: ${DEEPSEEK_API_URL:-https://api.deepseek.com}
+      ALLOW_DEV_LOGIN: ${ALLOW_DEV_LOGIN:-false}
+      CORS_ALLOW_ALL: ${CORS_ALLOW_ALL:-0}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    volumes:
+      - childtrack-data:/repo/backend-node/data
+    expose:
+      - '8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/api/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_AMAP_KEY: ${VITE_AMAP_KEY:-}
+        VITE_AMAP_SECRET: ${VITE_AMAP_SECRET:-}
+        VITE_API_ORIGIN: ${PUBLIC_URL:-}
+    container_name: childtrack-web
+    restart: unless-stopped
+    ports:
+      - '${HTTP_PORT:-80}:80'
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  childtrack-data:

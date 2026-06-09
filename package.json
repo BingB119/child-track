@@ -1,0 +1,21 @@
+{
+  "name": "child-track",
+  "private": true,
+  "scripts": {
+    "install:all": "npm install && npm install --prefix backend-node && npm install --prefix frontend",
+    "dev": "concurrently -n backend,frontend -c blue,green \"npm run dev --prefix backend-node\" \"npm run dev --prefix frontend\"",
+    "dev:phone": "concurrently -n backend,frontend -c blue,green \"npm run dev --prefix backend-node\" \"npm run dev:mobile-http --prefix frontend\"",
+    "setup:mobile-ca": "powershell -ExecutionPolicy Bypass -File scripts/export-mobile-ca.ps1",
+    "mobile:sync": "node scripts/sync-mobile-env.mjs",
+    "mobile:dev": "npm run mobile:sync && concurrently -n backend,frontend -c blue,green \"npm run dev --prefix backend-node\" \"npm run dev:mobile --prefix frontend\"",
+    "mobile:build": "npm run mobile:sync && npm run build:mobile --prefix frontend && npm run cap:sync --prefix frontend",
+    "build": "npm run build --prefix frontend",
+    "docker:up": "docker compose --env-file .env.docker up -d --build",
+    "docker:down": "docker compose --env-file .env.docker down",
+    "docker:logs": "docker compose --env-file .env.docker logs -f",
+    "docker:smoke": "node scripts/docker-smoke.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
