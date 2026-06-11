@@ -1,0 +1,8 @@
+flowchart LR
+    U[用户输入] --> F[AiChatPanel]
+    F -->|POST /api/ai/chat| R[routes/ai.js]
+    R --> S[aiService.js]
+    S -->|HTTPS| D[DeepSeek API]
+    D --> S
+    S --> F
+    F --> B[气泡展示 history 上下文]

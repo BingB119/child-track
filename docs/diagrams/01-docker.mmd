@@ -1,0 +1,5 @@
+flowchart TB
+    U[浏览器 / 手机] -->|:80| W[web 容器 Nginx]
+    W -->|/api /ws 反代| B[backend 容器 Node.js]
+    B --> V[(Docker Volume SQLite)]
+    W --> S[静态 frontend/dist]

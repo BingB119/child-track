@@ -1,0 +1,9 @@
+flowchart LR
+    TS[ThemeSettings 齿轮] --> LANG[setAppLanguage]
+    TS --> THEME[ThemeContext isDark/primaryColor]
+    LANG --> I18N[i18next t key]
+    THEME --> CP[Ant Design ConfigProvider]
+    I18N --> UI[全站文案]
+    CP --> UI
+    LS[(localStorage)] --> LANG
+    LS --> THEME

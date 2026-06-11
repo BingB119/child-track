@@ -1,0 +1,9 @@
+flowchart TD
+    A[输入手机号] --> B[POST /auth/sms/send]
+    B --> C[生成6位验证码 crypto.randomInt]
+    C --> D[Spug 短信网关发送]
+    D --> E[用户输入验证码]
+    E --> F[POST /auth/login]
+    F --> G{校验 5次锁定}
+    G -->|通过| H[签发 Access+Refresh Token]
+    G -->|失败| I[返回错误/锁定]

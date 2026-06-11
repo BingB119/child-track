@@ -1,7 +1,7 @@
 # 儿童定位管控系统 — 功能验收测试清单
 
 > 用于毕业设计 / 项目交付前的 **逐步点击验收**。建议打印或在平板旁对照勾选。  
-> 相关文档：[MOBILE.md](../MOBILE.md) · [FEATURES_GUIDE.md](../FEATURES_GUIDE.md) · [DEFENSE_GUIDE.md](./DEFENSE_GUIDE.md) · [DEFENSE_SCRIPT.md](./DEFENSE_SCRIPT.md)
+> 相关文档：[MOBILE.md](../MOBILE.md) · [FEATURES_GUIDE.md](../FEATURES_GUIDE.md) · [DEFENSE_MASTER.md](./DEFENSE_MASTER.md) · [DEFENSE_READ_ALOUD.md](./DEFENSE_READ_ALOUD.md)
 
 ---
 
@@ -227,7 +227,7 @@
 |------|------|----------|:----:|
 | 7.6 | 点蓝色 **摄像头** 图标 → B 接听 | 允许摄像头后可见画面 | ☐ |
 
-> 局域网 HTTP 一般可用；公网需 HTTPS 或 TURN 服务器（见答辩文档扩展说明）。
+> 局域网 HTTP 一般可用；公网需 HTTPS 或 TURN 服务器（见讲解文档扩展说明）。
 
 ---
 

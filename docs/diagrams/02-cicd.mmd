@@ -1,0 +1,7 @@
+flowchart LR
+    P[git push main] --> CI[GitHub Actions CI]
+    CI --> B[docker compose build]
+    B --> S[启动容器]
+    S --> T[冒烟测试 19项]
+    T -->|通过| CD[CD SSH 部署]
+    CD --> D[docker compose up --build]

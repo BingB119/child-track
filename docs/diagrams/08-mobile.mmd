@@ -1,0 +1,7 @@
+flowchart TD
+    DEV[npm run mobile:dev] --> SYNC[sync-mobile-env 写局域网 IP]
+    SYNC --> VITE[Vite HTTPS 0.0.0.0:5173]
+    SYNC --> CAP[capacitor.config.ts]
+    CAP --> APK[Capacitor Android 壳]
+    UM[useIsMobile 断点 991px] --> LAY[响应式布局/底栏]
+    APK --> HYB[同一套 React 代码]

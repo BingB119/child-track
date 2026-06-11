@@ -1,0 +1,7 @@
+flowchart TD
+    CH[儿童端 30s 上报] --> API[POST /location/report]
+    API --> DB[(locations 表)]
+    PA[家长端 Dashboard] --> GET[GET /location/latest]
+    GET --> MAP[MapComponent 高德 JS API]
+    MAP --> MK[儿童 Marker + 轨迹 Polyline]
+    MAP --> NAV[Driving/Walking 路线规划]

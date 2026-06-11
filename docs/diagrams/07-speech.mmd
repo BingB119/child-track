@@ -1,0 +1,11 @@
+flowchart TD
+    M[ChatPanel 点麦克风] --> E{Capacitor 原生?}
+    E -->|是| CAP[SpeechRecognition 插件]
+    E -->|否| WEB[webkitSpeechRecognition]
+    CAP --> P[请求麦克风权限]
+    WEB --> P
+    P --> L[语言 zh-CN / en-US 跟 i18n]
+    L --> R[实时 partialResults]
+    R --> BOX[写入输入框 state]
+    BOX --> EDIT[用户可改错字]
+    EDIT --> SEND[点发送走 WS 聊天]

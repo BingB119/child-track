@@ -1,0 +1,9 @@
+flowchart TD
+    L[登录成功] --> AT[Access Token 短期]
+    L --> RT[Refresh Token 长期]
+    RT --> DB[(refresh_sessions 表)]
+    API[API 请求 Bearer Access] -->|401 过期| R[POST /auth/refresh]
+    R --> V{校验会话未吊销}
+    V -->|通过| N[签发新 Token 对 + 轮转]
+    V -->|失败| X[强制重新登录]
+    OUT[登出] --> REV[吊销 Refresh 会话]

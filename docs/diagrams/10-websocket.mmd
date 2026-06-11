@@ -1,0 +1,11 @@
+flowchart TD
+  C1[客户端A] -->|ws://host/ws/chat?token=JWT| S[WebSocket Server]
+  C2[客户端B] --> S
+  S --> AUTH{JWT 握手校验}
+  AUTH -->|失败| DENY[401 断开]
+  AUTH -->|通过| BIND{亲子绑定校验}
+  BIND -->|未绑定| REJ[拒绝消息]
+  BIND -->|已绑定| ROUTE{消息类型}
+  ROUTE -->|普通聊天| DB[(INSERT messages)]
+  ROUTE -->|CALL_* 信令| FWD[仅转发不落库]
+  DB --> PUSH[推送给对端在线连接]
